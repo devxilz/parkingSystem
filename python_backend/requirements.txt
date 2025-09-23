@@ -1,0 +1,33 @@
+# AI Parking Detection System Requirements
+
+# Core ML/CV libraries
+ultralytics>=8.0.0          # YOLO v8 for object detection
+opencv-python>=4.8.0        # Computer vision operations
+numpy>=1.24.0               # Numerical operations
+torch>=2.0.0                # PyTorch for YOLO
+torchvision>=0.15.0         # Vision utilities
+
+# OCR for slot number detection
+easyocr>=1.7.0              # Easy-to-use OCR library
+Pillow>=9.5.0               # Image processing
+
+# API and web services
+fastapi>=0.100.0            # Web API framework
+uvicorn>=0.22.0             # ASGI server
+websockets>=11.0            # Real-time communication
+pydantic>=2.0.0             # Data validation
+
+# Database and storage
+sqlite3                     # Built-in database
+redis>=4.5.0                # Caching and real-time data
+
+# Utilities
+python-multipart>=0.0.6     # File upload support
+python-dotenv>=1.0.0        # Environment variables
+loguru>=0.7.0               # Enhanced logging
+schedule>=1.2.0             # Task scheduling
+
+# Development and testing
+pytest>=7.4.0               # Testing framework
+black>=23.0.0               # Code formatting
+flake8>=6.0.0               # Code linting
