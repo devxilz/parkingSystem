@@ -32,6 +32,84 @@ const ParkingLot: React.FC = () => {
 
   const [scanning, setScanning] = useState(true);
   const [yoloActive, setYoloActive] = useState(true);
+  const [manualMode, setManualMode] = useState(false);
+
+  // Available car colors for random assignment
+  const carColors = [
+    'bg-red-500',
+    'bg-blue-500',
+    'bg-green-600',
+    'bg-gray-700',
+    'bg-yellow-500',
+    'bg-purple-600',
+    'bg-indigo-600',
+    'bg-pink-500',
+    'bg-orange-500',
+    'bg-teal-600'
+  ];
+
+  const toggleSlotOccupancy = (slotId: string) => {
+    if (!manualMode) return;
+    
+    setSlots(prevSlots => 
+      prevSlots.map(slot => {
+        if (slot.id === slotId) {
+          if (slot.occupied) {
+            // Remove car
+            return {
+              ...slot,
+              occupied: false,
+              confidence: undefined,
+              carColor: undefined
+            };
+          } else {
+            // Add car with random color and confidence
+            const randomColor = carColors[Math.floor(Math.random() * carColors.length)];
+            const randomConfidence = Math.floor(Math.random() * 20) + 80; // 80-99%
+            
+            return {
+              ...slot,
+              occupied: true,
+              confidence: randomConfidence,
+              carColor: randomColor
+            };
+          }
+        }
+        return slot;
+      })
+    );
+  };
+
+  const clearAllSlots = () => {
+    if (!manualMode) return;
+    
+    setSlots(prevSlots => 
+      prevSlots.map(slot => ({
+        ...slot,
+        occupied: false,
+        confidence: undefined,
+        carColor: undefined
+      }))
+    );
+  };
+
+  const fillAllSlots = () => {
+    if (!manualMode) return;
+    
+    setSlots(prevSlots => 
+      prevSlots.map(slot => {
+        const randomColor = carColors[Math.floor(Math.random() * carColors.length)];
+        const randomConfidence = Math.floor(Math.random() * 20) + 80;
+        
+        return {
+          ...slot,
+          occupied: true,
+          confidence: randomConfidence,
+          carColor: randomColor
+        };
+      })
+    );
+  };
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -60,6 +138,18 @@ const ParkingLot: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Eye className="w-4 h-4 text-orange-400" />
             <span className="text-orange-400 font-medium">OCR Reading Slot Numbers</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setManualMode(!manualMode)}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
+                manualMode 
+                  ? 'bg-blue-600 text-white shadow-lg' 
+                  : 'bg-gray-600 text-gray-300 hover:bg-gray-500'
+              }`}
+            >
+              {manualMode ? 'Manual Mode ON' : 'Enable Manual Mode'}
+            </button>
           </div>
         </div>
       </div>
@@ -95,13 +185,21 @@ const ParkingLot: React.FC = () => {
               {/* Parking Slots Grid */}
               <div className="grid grid-cols-5 gap-6 max-w-4xl mx-auto">
                 {slots.map((slot, index) => (
-                  <div key={slot.id} className="relative group">
+                  <div 
+                    key={slot.id} 
+                    className={`relative group ${manualMode ? 'cursor-pointer' : ''}`}
+                    onClick={() => toggleSlotOccupancy(slot.id)}
+                  >
                     {/* Slot Container */}
                     <div className={`
-                      w-32 h-20 border-4 border-white relative rounded-sm
+                      w-32 h-20 border-4 relative rounded-sm
                       ${slot.occupied 
                         ? 'bg-red-900/30 border-red-400' 
                         : 'bg-green-900/30 border-green-400'
+                      }
+                      ${manualMode 
+                        ? 'hover:scale-105 hover:shadow-lg border-white hover:border-yellow-400' 
+                        : 'border-white'
                       }
                       transition-all duration-300
                     `}>
@@ -159,6 +257,15 @@ const ParkingLot: React.FC = () => {
                       `}>
                         {slot.occupied ? 'OCCUPIED' : 'VACANT'}
                       </div>
+
+                      {/* Manual Mode Indicator */}
+                      {manualMode && (
+                        <div className="absolute -top-2 -right-2 w-4 h-4 bg-yellow-400 rounded-full animate-pulse">
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="w-2 h-2 bg-yellow-600 rounded-full"></div>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Connection Lines */}
@@ -189,6 +296,31 @@ const ParkingLot: React.FC = () => {
               <h3 className="text-xl font-semibold text-white">System Status</h3>
             </div>
 
+            {/* Manual Controls */}
+            {manualMode && (
+              <div className="mb-6 p-4 bg-yellow-900/30 rounded-lg border border-yellow-600">
+                <div className="flex items-center space-x-2 mb-3">
+                  <div className="w-3 h-3 bg-yellow-400 rounded-full animate-pulse"></div>
+                  <span className="text-yellow-400 font-medium">Manual Control Mode</span>
+                </div>
+                <div className="text-white text-sm mb-3">Click any parking slot to toggle occupancy</div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={clearAllSlots}
+                    className="flex-1 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded text-sm font-medium transition-colors duration-200"
+                  >
+                    Clear All
+                  </button>
+                  <button
+                    onClick={fillAllSlots}
+                    className="flex-1 px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded text-sm font-medium transition-colors duration-200"
+                  >
+                    Fill All
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Summary Stats */}
             <div className="grid grid-cols-3 gap-4 mb-6">
               <div className="bg-gray-700 rounded-lg p-3 text-center">
@@ -209,10 +341,19 @@ const ParkingLot: React.FC = () => {
             <div className="mb-6 p-4 bg-blue-900/30 rounded-lg">
               <div className="flex items-center space-x-2 mb-2">
                 <Zap className="w-4 h-4 text-blue-400" />
-                <span className="text-blue-400 font-medium">Detection Method</span>
+                <span className="text-blue-400 font-medium">
+                  {manualMode ? 'Manual Override' : 'Detection Method'}
+                </span>
               </div>
-              <div className="text-white text-sm">YOLO + OCR</div>
-              <div className="text-gray-300 text-xs mt-1">Real-time object detection and text recognition</div>
+              <div className="text-white text-sm">
+                {manualMode ? 'Manual Control' : 'YOLO + OCR'}
+              </div>
+              <div className="text-gray-300 text-xs mt-1">
+                {manualMode 
+                  ? 'Click slots to manually control occupancy' 
+                  : 'Real-time object detection and text recognition'
+                }
+              </div>
             </div>
 
             {/* Slot Status List */}
@@ -253,15 +394,21 @@ const ParkingLot: React.FC = () => {
             <div className="mt-6 pt-4 border-t border-gray-600 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-gray-300 text-sm">System Status</span>
-                <span className="text-green-400 text-sm font-medium">Online</span>
+                <span className={`text-sm font-medium ${manualMode ? 'text-yellow-400' : 'text-green-400'}`}>
+                  {manualMode ? 'Manual' : 'Online'}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-300 text-sm">Last Update</span>
-                <span className="text-white text-sm">Real-time</span>
+                <span className="text-white text-sm">
+                  {manualMode ? 'Manual' : 'Real-time'}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-300 text-sm">Detection Accuracy</span>
-                <span className="text-blue-400 text-sm font-medium">91.2%</span>
+                <span className="text-blue-400 text-sm font-medium">
+                  {manualMode ? '100%' : '91.2%'}
+                </span>
               </div>
             </div>
           </div>
