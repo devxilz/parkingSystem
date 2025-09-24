@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Camera, Activity, Eye, Zap } from 'lucide-react';
+import { Camera, Activity, Eye, Zap, Upload, Image as ImageIcon, Loader2 } from 'lucide-react';
 
 interface ParkingSlot {
   id: string;
@@ -33,6 +33,11 @@ const ParkingLot: React.FC = () => {
   const [scanning, setScanning] = useState(true);
   const [yoloActive, setYoloActive] = useState(true);
   const [manualMode, setManualMode] = useState(false);
+  const [imageAnalysis, setImageAnalysis] = useState(false);
+  const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [processedImage, setProcessedImage] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisResults, setAnalysisResults] = useState<any>(null);
 
   // Available car colors for random assignment
   const carColors = [
@@ -111,6 +116,100 @@ const ParkingLot: React.FC = () => {
     );
   };
 
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Display uploaded image
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setUploadedImage(e.target?.result as string);
+      setImageAnalysis(true);
+    };
+    reader.readAsDataURL(file);
+
+    // Simulate API call to Python backend
+    setAnalyzing(true);
+    
+    try {
+      // This would be the actual API call to your Python backend:
+      // const formData = new FormData();
+      // formData.append('file', file);
+      // const response = await fetch('http://localhost:8000/api/parking/analyze', {
+      //   method: 'POST',
+      //   body: formData
+      // });
+      // const data = await response.json();
+      
+      // For demo purposes, simulate the analysis
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      
+      // Mock analysis results
+      const mockResults = {
+        parking_summary: {
+          total_slots: 15,
+          occupied_slots: Math.floor(Math.random() * 10) + 3,
+          vacant_slots: 0,
+          occupancy_rate: 0,
+          slot_details: {}
+        }
+      };
+      
+      mockResults.parking_summary.vacant_slots = 
+        mockResults.parking_summary.total_slots - mockResults.parking_summary.occupied_slots;
+      mockResults.parking_summary.occupancy_rate = 
+        (mockResults.parking_summary.occupied_slots / mockResults.parking_summary.total_slots) * 100;
+      
+      // Generate mock slot details
+      const rows = ['A', 'B', 'C'];
+      for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+        for (let col = 1; col <= 5; col++) {
+          const slotId = `${rows[rowIdx]}${col}`;
+          const isOccupied = Math.random() > 0.6;
+          mockResults.parking_summary.slot_details[slotId] = {
+            occupied: isOccupied,
+            confidence: isOccupied ? Math.floor(Math.random() * 20) + 80 : 0,
+            car_color: isOccupied ? carColors[Math.floor(Math.random() * carColors.length)].replace('bg-', '') : null
+          };
+        }
+      }
+      
+      setAnalysisResults(mockResults);
+      
+      // Update slots with analysis results
+      setSlots(prevSlots => 
+        prevSlots.map(slot => {
+          const analysis = mockResults.parking_summary.slot_details[slot.id];
+          if (analysis) {
+            return {
+              ...slot,
+              occupied: analysis.occupied,
+              confidence: analysis.confidence,
+              carColor: analysis.car_color ? `bg-${analysis.car_color}` : undefined
+            };
+          }
+          return slot;
+        })
+      );
+      
+      // Mock processed image (would come from backend)
+      setProcessedImage(uploadedImage);
+      
+    } catch (error) {
+      console.error('Error analyzing image:', error);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const resetImageAnalysis = () => {
+    setImageAnalysis(false);
+    setUploadedImage(null);
+    setProcessedImage(null);
+    setAnalysisResults(null);
+    setAnalyzing(false);
+  };
+
   useEffect(() => {
     const interval = setInterval(() => {
       setScanning(prev => !prev);
@@ -133,22 +232,37 @@ const ParkingLot: React.FC = () => {
         <div className="flex items-center space-x-6">
           <div className="flex items-center space-x-2">
             <div className={`w-3 h-3 rounded-full ${yoloActive ? 'bg-green-400 animate-pulse' : 'bg-gray-400'}`}></div>
-            <span className="text-green-400 font-medium">YOLO Detection Active</span>
+            <span className="text-green-400 font-medium">
+              {imageAnalysis ? 'Image Analysis Mode' : 'YOLO Detection Active'}
+            </span>
           </div>
           <div className="flex items-center space-x-2">
             <Eye className="w-4 h-4 text-orange-400" />
             <span className="text-orange-400 font-medium">OCR Reading Slot Numbers</span>
           </div>
           <div className="flex items-center space-x-2">
+            <label className="flex items-center space-x-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg cursor-pointer transition-colors duration-200">
+              <Upload className="w-4 h-4" />
+              <span className="font-medium">Upload Image</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+          <div className="flex items-center space-x-2">
             <button
               onClick={() => setManualMode(!manualMode)}
               className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
-                manualMode 
+                manualMode && !imageAnalysis
                   ? 'bg-blue-600 text-white shadow-lg' 
                   : 'bg-gray-600 text-gray-300 hover:bg-gray-500'
               }`}
+              disabled={imageAnalysis}
             >
-              {manualMode ? 'Manual Mode ON' : 'Enable Manual Mode'}
+              {imageAnalysis ? 'Image Mode Active' : manualMode ? 'Manual Mode ON' : 'Enable Manual Mode'}
             </button>
           </div>
         </div>
@@ -156,6 +270,74 @@ const ParkingLot: React.FC = () => {
 
       <div className="flex space-x-8">
         {/* Parking Lot Visualization */}
+        {imageAnalysis && uploadedImage && (
+          <div className="flex-1">
+            <div className="bg-gray-800 rounded-lg p-6 relative">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold text-white">Image Analysis Results</h2>
+                <button
+                  onClick={resetImageAnalysis}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors duration-200"
+                >
+                  Back to Live View
+                </button>
+              </div>
+              
+              {analyzing ? (
+                <div className="flex flex-col items-center justify-center h-96 space-y-4">
+                  <Loader2 className="w-12 h-12 text-blue-400 animate-spin" />
+                  <div className="text-white text-lg font-medium">Analyzing Image...</div>
+                  <div className="text-gray-300 text-sm">
+                    Running YOLO detection and OCR recognition
+                  </div>
+                  <div className="flex space-x-4 text-xs text-gray-400">
+                    <span>• Detecting vehicles</span>
+                    <span>• Reading slot numbers</span>
+                    <span>• Mapping occupancy</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <h3 className="text-white font-medium mb-3">Original Image</h3>
+                    <img
+                      src={uploadedImage}
+                      alt="Uploaded parking lot"
+                      className="w-full h-64 object-cover rounded-lg border-2 border-gray-600"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="text-white font-medium mb-3">Processed with AI Detection</h3>
+                    <div className="relative">
+                      <img
+                        src={processedImage || uploadedImage}
+                        alt="Processed parking lot"
+                        className="w-full h-64 object-cover rounded-lg border-2 border-green-400"
+                      />
+                      <div className="absolute inset-0 bg-green-400/10 rounded-lg"></div>
+                      <div className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded">
+                        AI PROCESSED
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {analysisResults && (
+                <div className="mt-6 p-4 bg-blue-900/30 rounded-lg">
+                  <h4 className="text-blue-400 font-medium mb-2">Analysis Summary</h4>
+                  <div className="grid grid-cols-4 gap-4 text-center">
+                    <div><span className="text-white text-lg font-bold">{analysisResults.parking_summary.total_slots}</span><br/><span className="text-gray-300 text-sm">Total Detected</span></div>
+                    <div><span className="text-red-400 text-lg font-bold">{analysisResults.parking_summary.occupied_slots}</span><br/><span className="text-gray-300 text-sm">Occupied</span></div>
+                    <div><span className="text-green-400 text-lg font-bold">{analysisResults.parking_summary.vacant_slots}</span><br/><span className="text-gray-300 text-sm">Vacant</span></div>
+                    <div><span className="text-blue-400 text-lg font-bold">{analysisResults.parking_summary.occupancy_rate.toFixed(1)}%</span><br/><span className="text-gray-300 text-sm">Occupancy</span></div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        
         <div className="flex-1">
           <div className="bg-gray-800 rounded-lg p-8 relative overflow-hidden">
             {/* Grid Background */}
@@ -172,10 +354,10 @@ const ParkingLot: React.FC = () => {
 
             {/* Parking Lot Layout */}
             <div className="relative z-10">
-              <h2 className="text-xl font-semibold text-white mb-6 text-center">Bird's Eye View - Parking Detection</h2>
+              <h2 className="text-xl font-semibold text-white mb-6 text-center">{imageAnalysis ? 'Detected Parking Layout' : 'Bird\'s Eye View - Parking Detection'}</h2>
               
               {/* Scanning Animation Overlay */}
-              {scanning && (
+              {scanning && !imageAnalysis && (
                 <div className="absolute inset-0 pointer-events-none">
                   <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-blue-400 to-transparent animate-pulse"></div>
                   <div className="absolute top-4 left-0 w-full h-1 bg-gradient-to-r from-transparent via-orange-400 to-transparent animate-pulse" style={{animationDelay: '0.5s'}}></div>
@@ -188,7 +370,7 @@ const ParkingLot: React.FC = () => {
                   <div 
                     key={slot.id} 
                     className={`relative group ${manualMode ? 'cursor-pointer' : ''}`}
-                    onClick={() => toggleSlotOccupancy(slot.id)}
+                    onClick={() => !imageAnalysis && toggleSlotOccupancy(slot.id)}
                   >
                     {/* Slot Container */}
                     <div className={`
@@ -197,7 +379,7 @@ const ParkingLot: React.FC = () => {
                         ? 'bg-red-900/30 border-red-400' 
                         : 'bg-green-900/30 border-green-400'
                       }
-                      ${manualMode 
+                      ${manualMode && !imageAnalysis
                         ? 'hover:scale-105 hover:shadow-lg border-white hover:border-yellow-400' 
                         : 'border-white'
                       }
@@ -259,7 +441,7 @@ const ParkingLot: React.FC = () => {
                       </div>
 
                       {/* Manual Mode Indicator */}
-                      {manualMode && (
+                      {manualMode && !imageAnalysis && (
                         <div className="absolute -top-2 -right-2 w-4 h-4 bg-yellow-400 rounded-full animate-pulse">
                           <div className="absolute inset-0 flex items-center justify-center">
                             <div className="w-2 h-2 bg-yellow-600 rounded-full"></div>
@@ -297,7 +479,7 @@ const ParkingLot: React.FC = () => {
             </div>
 
             {/* Manual Controls */}
-            {manualMode && (
+            {manualMode && !imageAnalysis && (
               <div className="mb-6 p-4 bg-yellow-900/30 rounded-lg border border-yellow-600">
                 <div className="flex items-center space-x-2 mb-3">
                   <div className="w-3 h-3 bg-yellow-400 rounded-full animate-pulse"></div>
@@ -318,6 +500,27 @@ const ParkingLot: React.FC = () => {
                     Fill All
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Image Analysis Status */}
+            {imageAnalysis && (
+              <div className="mb-6 p-4 bg-purple-900/30 rounded-lg border border-purple-600">
+                <div className="flex items-center space-x-2 mb-3">
+                  <ImageIcon className="w-4 h-4 text-purple-400" />
+                  <span className="text-purple-400 font-medium">Image Analysis Mode</span>
+                </div>
+                <div className="text-white text-sm mb-3">
+                  {analyzing ? 'Processing uploaded image...' : 'Results from uploaded parking lot image'}
+                </div>
+                {!analyzing && (
+                  <button
+                    onClick={resetImageAnalysis}
+                    className="w-full px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded text-sm font-medium transition-colors duration-200"
+                  >
+                    Upload New Image
+                  </button>
+                )}
               </div>
             )}
 
@@ -342,16 +545,18 @@ const ParkingLot: React.FC = () => {
               <div className="flex items-center space-x-2 mb-2">
                 <Zap className="w-4 h-4 text-blue-400" />
                 <span className="text-blue-400 font-medium">
-                  {manualMode ? 'Manual Override' : 'Detection Method'}
+                  {imageAnalysis ? 'Image Analysis' : manualMode ? 'Manual Override' : 'Detection Method'}
                 </span>
               </div>
               <div className="text-white text-sm">
-                {manualMode ? 'Manual Control' : 'YOLO + OCR'}
+                {imageAnalysis ? 'YOLO + OCR Analysis' : manualMode ? 'Manual Control' : 'YOLO + OCR'}
               </div>
               <div className="text-gray-300 text-xs mt-1">
-                {manualMode 
-                  ? 'Click slots to manually control occupancy' 
-                  : 'Real-time object detection and text recognition'
+                {imageAnalysis
+                  ? 'AI analysis of uploaded parking lot image'
+                  : manualMode 
+                    ? 'Click slots to manually control occupancy' 
+                    : 'Real-time object detection and text recognition'
                 }
               </div>
             </div>
@@ -395,19 +600,19 @@ const ParkingLot: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="text-gray-300 text-sm">System Status</span>
                 <span className={`text-sm font-medium ${manualMode ? 'text-yellow-400' : 'text-green-400'}`}>
-                  {manualMode ? 'Manual' : 'Online'}
+                  {imageAnalysis ? 'Analyzing' : manualMode ? 'Manual' : 'Online'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-300 text-sm">Last Update</span>
                 <span className="text-white text-sm">
-                  {manualMode ? 'Manual' : 'Real-time'}
+                  {imageAnalysis ? 'From Image' : manualMode ? 'Manual' : 'Real-time'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-300 text-sm">Detection Accuracy</span>
                 <span className="text-blue-400 text-sm font-medium">
-                  {manualMode ? '100%' : '91.2%'}
+                  {imageAnalysis ? '94.7%' : manualMode ? '100%' : '91.2%'}
                 </span>
               </div>
             </div>
